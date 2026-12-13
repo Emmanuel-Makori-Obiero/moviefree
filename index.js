@@ -1528,8 +1528,12 @@ function syncLiveFallback() {
   }
 }
 
-function applyQualityPreference(url, server) {
-  const preference = playerPreferences().quality;
+const QUALITY_LADDER = ["2160p", "1440p", "1080p", "720p", "480p", "360p"];
+function nextLowerQuality(value) {
+  const index = QUALITY_LADDER.indexOf(value);
+  return index >= 0 && index < QUALITY_LADDER.length - 1 ? QUALITY_LADDER[index + 1] : "";
+}
+function applyQualityPreference(url, server, preference = playerPreferences().quality) {
   const capability = server && SERVER_CAPABILITIES[server.id];
   // No current mirror has a verified quality query contract. If a provider is
   // later verified, its metadata can supply qualityParam without changing URLs here.
@@ -1538,13 +1542,35 @@ function applyQualityPreference(url, server) {
   parsed.searchParams.set(capability.qualityParam, preference);
   return parsed.toString();
 }
-function loadSource() {
+function showQualityFallback(show) {
+  const button = $("#pl-quality-fallback");
+  if (button) button.hidden = !show;
+}
+function tryLowerQuality() {
+  if (!plState || plState.type === "live") return;
+  const prefs = playerPreferences();
+  const lower = nextLowerQuality(prefs.quality);
+  if (!lower) return;
+  const server = PLAYER_SERVERS[plState.server];
+  const capability = SERVER_CAPABILITIES[server.id];
+  prefs.quality = lower;
+  store.set(PREFS_KEY, prefs);
+  syncPreferenceControls();
+  if (!capability || !capability.qualityParam) {
+    $("#pl-loading-text").textContent = `Quality is provider controlled. Try ${preferenceText(lower)} in the player's gear menu.`;
+    showQualityFallback(false);
+    player.classList.add("is-slow");
+    return;
+  }
+  loadSource({ qualityOverride: lower });
+}
+function loadSource({ qualityOverride = "" } = {}) {
   if (!plState) return;
   const srv = plState.type === "live" ? null : PLAYER_SERVERS[plState.server];
   const rawUrl = plState.type === "live"
     ? plState.liveUrl
     : buildStreamUrl(srv, plState.type, plState.id, plState.season, plState.episode, plState.imdbId);
-  const url = plState.type === "live" ? rawUrl : applyQualityPreference(rawUrl, srv);
+  const url = plState.type === "live" ? rawUrl : applyQualityPreference(rawUrl, srv, qualityOverride || playerPreferences().quality);
   // A fresh iframe per source: sandbox flags only apply on creation/navigation, and it drops mirror history.
   const f = document.createElement("iframe");
   f.className = "pl-frame";
@@ -1556,17 +1582,21 @@ function loadSource() {
   if (srv && srv.sandbox) f.setAttribute("sandbox", srv.sandbox);
   f.addEventListener("load", () => {
     clearTimeout(plSlowTimer);
+    showQualityFallback(false);
     setTimeout(() => player.classList.remove("is-loading"), 350);
   });
   plStage.replaceChildren(f);
   f.src = url;
   player.classList.add("is-loading");
   player.classList.remove("is-slow");
+  showQualityFallback(false);
   $("#pl-loading-text").textContent = srv ? `Loading ${srv.name}` : "Starting official live broadcast";
   clearTimeout(plSlowTimer);
   plSlowTimer = setTimeout(() => {
     player.classList.add("is-slow");
-    $("#pl-loading-text").textContent = srv ? `${srv.name} is slow. Try another server.` : "The official live broadcast is unavailable. Use a link below to watch it directly.";
+    const lower = nextLowerQuality(playerPreferences().quality);
+    $("#pl-loading-text").textContent = srv ? `${srv.name} is slow. Try a lower quality or another server.` : "The official live broadcast is unavailable. Use a link below to watch it directly.";
+    showQualityFallback(Boolean(srv && lower));
   }, LOAD_SLOW_MS);
   plHeading();
   syncLiveFallback();
@@ -2611,6 +2641,8 @@ document.addEventListener("click", (e) => {
         return closePlayer();
       case "pl-filter":
         return;
+      case "pl-quality-fallback":
+        return tryLowerQuality();
       case "pl-server":
         if (!plState) return;
         plState.server = Number(act.dataset.i);
