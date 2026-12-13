@@ -4353,3 +4353,4 @@ a:focus-visible, button:focus-visible, select:focus-visible, .pill:focus-visible
 .pl-quality-fallback[hidden]{display:none}
 
 @media (max-height:500px) and (orientation:landscape){.pl-next{position:fixed;top:84px;right:14px;bottom:auto;z-index:11}}
+.pl.is-idle .pl-back{opacity:0;pointer-events:none;transform:translateY(-12px) scale(.95)}
