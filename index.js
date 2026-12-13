@@ -1446,6 +1446,16 @@ function syncPreferenceControls() {
     const el = $(selector);
     if (el) el.value = value;
   });
+  syncCapabilityNote();
+}
+function preferenceText(value) {
+  return ({ any: "any", english: "English", dubbed: "English dubbed", original: "original audio", multi: "multi-language", off: "subtitles off", "2160p": "2160p / 4K", "1440p": "1440p", "1080p": "1080p / Full HD", "720p": "720p / HD", "480p": "480p", "360p": "360p", unknown: "not verified" })[value] || value;
+}
+function syncCapabilityNote() {
+  const note = $("#pl-capability-note");
+  if (!note) return;
+  const prefs = playerPreferences();
+  note.textContent = `Preference saved — Audio: ${preferenceText(prefs.audio)} · Subtitles: ${preferenceText(prefs.subtitles)} · Quality: ${preferenceText(prefs.quality)}. Open the selected provider's Audio/Language, CC/Subtitles, or gear menu to apply it; availability varies by title/provider.`;
 }
 function capabilityMatches(capability, requested) {
   if (requested === "any") return true;
@@ -1468,7 +1478,8 @@ function renderServers() {
     return `<button type="button" class="pl-chip${s.sandbox ? "" : " is-open-frame"}" role="radio" aria-checked="${i === plState.server}" data-action="pl-server" data-i="${i}" title="${esc(s.label)} · ${providerNote}${s.sandbox ? " · sandboxed" : " · may show pop-ups"}">${esc(s.name)}${s.sandbox ? "" : `<span class="pl-chip-dot" aria-hidden="true"></span><span class="sr-only"> (may show pop-ups)</span>`}</button>`;
   }).join("");
   const note = $("#pl-capability-note");
-  if (note) note.textContent = visible.length ? "Audio, subtitles and quality are provider-controlled inside most embeds. Availability varies by title and provider." : "No server has verified capability data for this preference yet; showing all servers so you can try the provider controls.";
+  if (note) note.textContent = visible.length ? "Your preferences are saved. Open the selected provider's Audio/Language, CC/Subtitles, or gear menu to apply them; availability varies by title/provider." : "No server has verified capability data for this preference yet; showing all servers so you can use the provider controls.";
+  syncCapabilityNote();
   syncServerNote();
 }
 function syncServerNote() {
