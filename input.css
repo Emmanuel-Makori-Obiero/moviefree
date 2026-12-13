@@ -627,6 +627,8 @@
     .pl-bottom { bottom: 10px; flex-direction: row; align-items: flex-end; }
     .pl-note { display: none; }
     .pl-chip { height: 36px; }
+    /* Keep the app's episode action out of the provider's lower-right captions/settings menu. */
+    .pl-next { position: fixed; top: 84px; right: 14px; bottom: auto; z-index: 11; }
   }
   /* Phones held upright: video in a 16:9 box under the top bar, controls below it (no overlap with the mirror's own controls). */
   @media (max-width: 767px) and (orientation: portrait) {

@@ -4351,3 +4351,5 @@ a:focus-visible, button:focus-visible, select:focus-visible, .pill:focus-visible
 .pl-quality-fallback{pointer-events:auto;min-height:38px;padding:0 16px;border:1px solid rgba(255,255,255,.75);border-radius:999px;color:#111;background:#fff;font:700 11px/1 var(--font-ui);text-transform:uppercase}
 .pl-quality-fallback:hover,.pl-quality-fallback:focus-visible{background:#e8e8e8;outline:2px solid #fff;outline-offset:2px}
 .pl-quality-fallback[hidden]{display:none}
+
+@media (max-height:500px) and (orientation:landscape){.pl-next{position:fixed;top:84px;right:14px;bottom:auto;z-index:11}}
