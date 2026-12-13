@@ -1392,7 +1392,22 @@ const PLAYER_SERVERS = STREAM_MIRRORS.map((m, i) => ({
   name: `Server ${i + 1}`,
   sandbox: m.id in MIRROR_SANDBOX ? MIRROR_SANDBOX[m.id] : PLAYER_SANDBOX,
 }));
+
+// Capability data is deliberately separate from STREAM_MIRRORS. Most embeds do not
+// expose a stable API for title-by-title audio, subtitle, or quality discovery.
+// Unknown/provider-controlled values are shown rather than guessed.
+const SERVER_CAPABILITIES = Object.fromEntries(
+  STREAM_MIRRORS.map((mirror) => [mirror.id, {
+    audio: ["unknown"],
+    subtitles: ["unknown"],
+    dubbed: null,
+    quality: ["unknown"],
+    qualityParam: null,
+    verified: false,
+  }]),
+);
 const SERVER_KEY = "moviefree:server";
+const PREFS_KEY = "moviefree:player-preferences";
 const PROGRESS_KEY = "moviefree:progress";
 const CHROME_IDLE_MS = 3000;
 const LOAD_SLOW_MS = 12000;
@@ -1421,20 +1436,48 @@ function plGuard(e) {
   e.returnValue = "";
 }
 
+function playerPreferences() {
+  const saved = store.get(PREFS_KEY, {});
+  return { audio: saved.audio || "any", subtitles: saved.subtitles || "any", quality: saved.quality || "any" };
+}
+function syncPreferenceControls() {
+  const prefs = playerPreferences();
+  [["#pl-audio-filter", prefs.audio], ["#pl-subtitle-filter", prefs.subtitles], ["#pl-quality-filter", prefs.quality]].forEach(([selector, value]) => {
+    const el = $(selector);
+    if (el) el.value = value;
+  });
+}
+function capabilityMatches(capability, requested) {
+  if (requested === "any") return true;
+  if (requested === "unknown") return capability.includes("unknown");
+  return capability.includes(requested);
+}
+function serverMatchesPreferences(server) {
+  const cap = SERVER_CAPABILITIES[server.id] || {};
+  const prefs = playerPreferences();
+  return capabilityMatches(cap.audio || ["unknown"], prefs.audio) && capabilityMatches(cap.subtitles || ["unknown"], prefs.subtitles) && capabilityMatches(cap.quality || ["unknown"], prefs.quality);
+}
 function renderServers() {
   const box = $("#pl-servers");
-  box.innerHTML = PLAYER_SERVERS.map(
-    (s, i) =>
-      `<button type="button" class="pl-chip${s.sandbox ? "" : " is-open-frame"}" role="radio" aria-checked="${i === plState.server}" data-action="pl-server" data-i="${i}" title="${esc(s.label)}${s.sandbox ? " · sandboxed" : " · may show pop-ups"}">${esc(s.name)}${s.sandbox ? "" : `<span class="pl-chip-dot" aria-hidden="true"></span><span class="sr-only"> (may show pop-ups)</span>`}</button>`,
-  ).join("");
+  const visible = PLAYER_SERVERS.filter(serverMatchesPreferences);
+  const list = visible.length ? visible : PLAYER_SERVERS;
+  box.innerHTML = list.map((s) => {
+    const i = PLAYER_SERVERS.indexOf(s);
+    const cap = SERVER_CAPABILITIES[s.id] || {};
+    const providerNote = cap.verified ? "provider-reported" : "availability varies by title/provider";
+    return `<button type="button" class="pl-chip${s.sandbox ? "" : " is-open-frame"}" role="radio" aria-checked="${i === plState.server}" data-action="pl-server" data-i="${i}" title="${esc(s.label)} · ${providerNote}${s.sandbox ? " · sandboxed" : " · may show pop-ups"}">${esc(s.name)}${s.sandbox ? "" : `<span class="pl-chip-dot" aria-hidden="true"></span><span class="sr-only"> (may show pop-ups)</span>`}</button>`;
+  }).join("");
+  const note = $("#pl-capability-note");
+  if (note) note.textContent = visible.length ? "Audio, subtitles and quality are provider-controlled inside most embeds. Availability varies by title and provider." : "No server has verified capability data for this preference yet; showing all servers so you can try the provider controls.";
   syncServerNote();
 }
 function syncServerNote() {
   const srv = PLAYER_SERVERS[plState.server];
+  const cap = SERVER_CAPABILITIES[srv.id] || {};
   $("#pl-server-current").textContent = srv.name;
   $("#pl-note").textContent = srv.sandbox
-    ? "If a server does not play, try another."
-    : "If a server does not play, try another. • May show pop-ups: this server refuses a sandboxed frame.";
+    ? `If a server does not play, try another. Audio: provider controlled · Subtitles: provider controlled · Quality: provider controlled.`
+    : `If a server does not play, try another. Audio/subtitles/quality vary by title/provider. May show pop-ups: this server refuses a sandboxed frame.`;
 }
 
 function toggleServers(force) {
@@ -1474,12 +1517,23 @@ function syncLiveFallback() {
   }
 }
 
+function applyQualityPreference(url, server) {
+  const preference = playerPreferences().quality;
+  const capability = server && SERVER_CAPABILITIES[server.id];
+  // No current mirror has a verified quality query contract. If a provider is
+  // later verified, its metadata can supply qualityParam without changing URLs here.
+  if (!url || !server || !capability || !capability.qualityParam || preference === "any" || preference === "unknown") return url;
+  const parsed = new URL(url);
+  parsed.searchParams.set(capability.qualityParam, preference);
+  return parsed.toString();
+}
 function loadSource() {
   if (!plState) return;
   const srv = plState.type === "live" ? null : PLAYER_SERVERS[plState.server];
-  const url = plState.type === "live"
+  const rawUrl = plState.type === "live"
     ? plState.liveUrl
     : buildStreamUrl(srv, plState.type, plState.id, plState.season, plState.episode, plState.imdbId);
+  const url = plState.type === "live" ? rawUrl : applyQualityPreference(rawUrl, srv);
   // A fresh iframe per source: sandbox flags only apply on creation/navigation, and it drops mirror history.
   const f = document.createElement("iframe");
   f.className = "pl-frame";
@@ -1588,6 +1642,7 @@ async function openPlayer({ type, id, title, season, episode, liveUrl, fallbackU
   $("#pl-servers-wrap").hidden = type === "live";
   $("#pl-servers-panel").hidden = true;
   $("#pl-servers-btn").setAttribute("aria-expanded", "false");
+  syncPreferenceControls();
   $("#pl-episodes-btn").hidden = type !== "tv";
   plEps.hidden = type !== "tv";
   player.classList.toggle("eps-open", type === "tv");
@@ -1711,6 +1766,19 @@ function showRotateHint() {
   void hint.offsetWidth;
   hint.classList.add("show");
 }
+
+["#pl-audio-filter", "#pl-subtitle-filter", "#pl-quality-filter"].forEach((selector) => {
+  const control = $(selector);
+  if (!control) return;
+  control.addEventListener("change", () => {
+    const prefs = playerPreferences();
+    const key = selector === "#pl-audio-filter" ? "audio" : selector === "#pl-subtitle-filter" ? "subtitles" : "quality";
+    prefs[key] = control.value;
+    store.set(PREFS_KEY, prefs);
+    renderServers();
+    wakeChrome();
+  });
+});
 
 plSeason.addEventListener("change", async () => {
   const s = Number(plSeason.value);
@@ -2530,6 +2598,8 @@ document.addEventListener("click", (e) => {
       }
       case "close-player":
         return closePlayer();
+      case "pl-filter":
+        return;
       case "pl-server":
         if (!plState) return;
         plState.server = Number(act.dataset.i);
@@ -2737,6 +2807,11 @@ document.addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  if (plState && ["Escape", "Backspace", "BrowserBack", "GoBack"].includes(e.key)) {
+    e.preventDefault();
+    if (!plEps.hidden) return toggleEpisodes(false);
+    return closePlayer();
+  }
   if (e.key === "Escape") {
     if (plState) return plEps.hidden ? closePlayer() : toggleEpisodes(false);
     if (!videoModal.classList.contains("hidden")) return closeModal();

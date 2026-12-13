@@ -4334,3 +4334,16 @@ a:focus-visible, button:focus-visible, select:focus-visible, .pill:focus-visible
   .top-search { width: min(360px, 30vw); margin-right: 18px; }
   .hdr-icons { gap: 8px; margin-right: 0; }
 }
+
+/* MovieFree player overlay/accessibility additions. Source: input.css. */
+.pl{isolation:isolate}
+.pl-stage,.pl-frame{z-index:0}
+.pl-chrome{z-index:10}
+.pl-back{z-index:30!important;pointer-events:auto!important}
+.pl-bottom{z-index:10}
+.pl-preferences{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:2px}
+.pl-preference{display:flex;flex-direction:column;gap:5px;min-width:0;font:700 9px/1 var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:#aaa}
+.pl-preference select{width:100%;min-height:34px;padding:0 26px 0 9px;border:1px solid rgba(255,255,255,.35);border-radius:8px;color:#fff;background:#171717;font:600 11px/1 var(--font-ui);text-transform:none}
+.pl-preference select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pl-capability-note{color:#888;max-width:540px}
+@media (max-width:767px){.pl-preferences{grid-template-columns:1fr}}

@@ -235,8 +235,14 @@
             <svg class="pl-server-chevron" width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>
           </button>
           <div class="pl-servers-panel" id="pl-servers-panel" hidden>
+            <div class="pl-preferences" aria-label="Server preferences">
+              <label class="pl-preference"><span>Audio</span><select id="pl-audio-filter" data-action="pl-filter"><option value="any">Any / provider controlled</option><option value="english">English audio</option><option value="dubbed">English dubbed</option><option value="multi">Multi-language</option><option value="unknown">Not verified</option></select></label>
+              <label class="pl-preference"><span>Subtitles</span><select id="pl-subtitle-filter" data-action="pl-filter"><option value="any">Any / provider controlled</option><option value="english">English subtitles</option><option value="multi">Multi-language</option><option value="unknown">Not verified</option></select></label>
+              <label class="pl-preference"><span>Quality</span><select id="pl-quality-filter" data-action="pl-filter"><option value="any">Auto / provider controlled</option><option value="1080p">1080p</option><option value="720p">720p</option><option value="480p">480p</option><option value="unknown">Not verified</option></select></label>
+            </div>
             <div class="pl-servers" id="pl-servers" role="radiogroup" aria-label="Choose a streaming server"></div>
             <span class="pl-note" id="pl-note">If a server does not play, try another.</span>
+            <span class="pl-note pl-capability-note" id="pl-capability-note">Audio, subtitles and quality are provider-controlled inside most embeds. Availability varies by title and provider; no unsupported URL parameters are added.</span>
           </div>
         </div>
         <button type="button" class="pl-next" data-action="pl-next" id="pl-next" hidden>
